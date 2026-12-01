@@ -516,9 +516,9 @@ var cstSession = guard(["admin","manager","developer"]);
       </div>
       <button type="button" class="mg-periodo-btn" onclick="aplicarPeriodo()">Aplicar</button>
       <button type="button" class="mg-periodo-btn" onclick="periodoRapido('mes')">Este mes</button>
-      <button type="button" class="mg-periodo-btn" onclick="periodoRapido('anio')">2026</button>
+      <button type="button" class="mg-periodo-btn" onclick="periodoRapido('anio')">Año en curso</button>
       <button type="button" class="mg-periodo-btn" onclick="periodoRapido('')">Limpiar</button>
-      <span class="mg-periodo-txt" id="mg-periodo-txt">Sin rango: mes en curso</span>
+      <span class="mg-periodo-txt" id="mg-periodo-txt">Año en curso</span>
     </div>
 
     <div class="mg-corbeta-bar">
@@ -551,12 +551,12 @@ var cstSession = guard(["admin","manager","developer"]);
         <div class="kpi-sub" id="mg-tiempoTaller-sub"></div>
       </div>
       <div class="card">
-        <div class="kpi-label">Meta facturación taller · período<span class="info der" tabindex="0" data-info="Facturado taller sin IVA del período (neto de notas crédito) sobre la meta mensual que pasa Lucía. Va con el período elegido arriba (por defecto, el mes en curso, con el cumplimiento a la fecha). Si el período tiene varios meses, se compara solo lo de los meses que tienen meta cargada.">i</span></div>
+        <div class="kpi-label">Meta facturación taller · período<span class="info der" tabindex="0" data-info="Facturado taller sin IVA del período (neto de notas crédito) sobre la meta mensual que pasa Lucía. Va con el período elegido arriba (por defecto, el año en curso, con el cumplimiento a la fecha). Si el período tiene varios meses, se compara solo lo de los meses que tienen meta cargada.">i</span></div>
         <div class="kpi-value gold" id="mg-meta">—</div>
         <div class="kpi-sub" id="mg-meta-sub"></div>
       </div>
     </div>
-    <div class="mg-fila-tit">Período · <b id="mg-periodo-kpis">mes en curso</b></div>
+    <div class="mg-fila-tit">Período · <b id="mg-periodo-kpis">año en curso</b></div>
     <div class="mg-kpis">
       <div class="card">
         <div class="kpi-label">Ingresadas<span class="info" tabindex="0" data-info="Órdenes que entraron al taller en el período (sin anuladas), estén o no entregadas.">i</span></div>
@@ -597,7 +597,7 @@ var cstSession = guard(["admin","manager","developer"]);
     <div style="margin-bottom:20px"></div>
     <div class="card mg-tendencia" style="margin-bottom:12px">
       <div class="mg-ind-head">
-        <div class="section-title">Tendencia mensual<span class="info" tabindex="0" data-info="Barras: motos que ingresaron por mes (placas distintas, Motokontrol). Línea: ticket promedio de taller sin IVA (Siigo FV-3 con ticket / tickets facturados) contra la meta sin IVA. El mes en curso va atenuado porque aún no cierra.">i</span></div>
+        <div class="section-title">Tendencia mensual<span class="info" tabindex="0" data-info="Barras: motos que ingresaron por mes (placas distintas, Motokontrol). Línea blanca: ticket promedio de taller sin IVA (Siigo FV-3 con ticket / tickets facturados) contra la meta sin IVA. Línea verde: NPS del mes, promedio de calificaciones de 0 a 10 (escala verde a la derecha). El mes en curso va atenuado porque aún no cierra.">i</span></div>
         <span class="mg-ind-rango" id="mg-ind-rango"></span>
       </div>
       <canvas id="chartTendencia"></canvas>
@@ -1075,7 +1075,7 @@ var cstSession = guard(["admin","manager","developer"]);
      desde el Worker porque los conteos se calculan allá. */
   let incluirCorbeta = false;
 
-  /* Período: sin fechas el Worker devuelve estado actual + mes en curso. */
+  /* Período: por defecto el año en curso (1 de enero a hoy). Limpiar vuelve a eso. */
   let periodo = null; // { desde, hasta } o null
   function hoyBogota(){
     return new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
@@ -1085,10 +1085,9 @@ var cstSession = guard(["admin","manager","developer"]);
     const h = document.getElementById('mg-hasta').value;
     if((d && !h) || (h && !d)){ showToast('Elige desde y hasta', true); return; }
     if(d && d > h){ showToast('La fecha desde no puede ser posterior a hasta', true); return; }
-    periodo = d ? { desde: d, hasta: h } : null;
-    document.getElementById('mg-periodo-txt').textContent = periodo
-      ? 'Mostrando ' + periodo.desde + ' a ' + periodo.hasta
-      : 'Sin rango: mes en curso';
+    if(!d){ periodoRapido('anio'); return; }
+    periodo = { desde: d, hasta: h };
+    document.getElementById('mg-periodo-txt').textContent = 'Mostrando ' + periodo.desde + ' a ' + periodo.hasta;
     cargarVisionGeneral();
   }
   function periodoRapido(cual){
@@ -1139,6 +1138,9 @@ var cstSession = guard(["admin","manager","developer"]);
             borderColor: '#F0F0F0', backgroundColor: '#F0F0F0', pointRadius: 3, tension: 0.25, spanGaps: true, order: 1 },
           { type: 'line', label: 'Meta ticket sin IVA', data: m.map(() => d.meta_ticket_promedio), yAxisID: 'y1',
             borderColor: '#C8102E', borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5, order: 0 },
+          { type: 'line', label: 'NPS (0 a 10)', data: m.map(x => x.nps_resp ? x.nps_promedio : null), yAxisID: 'y2',
+            borderColor: '#2ECC71', backgroundColor: '#2ECC71', pointStyle: 'rectRot', pointRadius: 4,
+            borderWidth: 2, tension: 0.25, spanGaps: true, order: 0 },
         ],
       },
       options: {
@@ -1151,7 +1153,9 @@ var cstSession = guard(["admin","manager","developer"]);
           tooltip: { ...CHART_DEFAULTS.plugins.tooltip, callbacks: {
             label: ctx => ctx.dataset.yAxisID === 'y1'
               ? ctx.dataset.label + ': ' + fmtPesos(ctx.parsed.y)
-              : ctx.dataset.label + ': ' + ctx.parsed.y,
+              : ctx.dataset.yAxisID === 'y2'
+                ? 'NPS: ' + fmtNps(ctx.parsed.y) + ' (' + (m[ctx.dataIndex]?.nps_resp ?? 0) + ' encuestas)'
+                : ctx.dataset.label + ': ' + ctx.parsed.y,
           } },
         },
         scales: {
@@ -1159,6 +1163,10 @@ var cstSession = guard(["admin","manager","developer"]);
           y: { ...CHART_DEFAULTS.scales.y, position: 'left', beginAtZero: true },
           y1: { ...CHART_DEFAULTS.scales.y, position: 'right', beginAtZero: true, grid: { drawOnChartArea: false },
                 ticks: { ...CHART_DEFAULTS.scales.y.ticks, callback: v => fmtMillones(v) } },
+          // NPS: escala propia de 0 a 10 a la derecha, junto a la de pesos.
+          y2: { ...CHART_DEFAULTS.scales.y, position: 'right', min: 0, max: 10, grid: { drawOnChartArea: false },
+                title: { display: true, text: 'NPS', color: '#2ECC71', font: { size: 10 } },
+                ticks: { ...CHART_DEFAULTS.scales.y.ticks, color: '#2ECC71', stepSize: 2 } },
         },
       },
     });
@@ -1281,7 +1289,8 @@ var cstSession = guard(["admin","manager","developer"]);
       ['reingreso', 'tasa_reingreso', v => v == null ? null : v + '%', 'pp', true],
     ];
     metricas.forEach(([id, campo, fmt, tipo, invertir]) => {
-      const filas = [[eAnt, ant], [eYoy, yoy]].map(([etq, p]) => {
+      const mismos = ant.desde && ant.desde === yoy.desde && ant.hasta === yoy.hasta;
+      const filas = (mismos ? [[eYoy, yoy]] : [[eAnt, ant], [eYoy, yoy]]).map(([etq, p]) => {
         const v = p[campo];
         return filaCmp(etq, p, v == null ? null : fmt(v), deltaHtml(a[campo], v, tipo, invertir));
       });
@@ -1419,7 +1428,8 @@ var cstSession = guard(["admin","manager","developer"]);
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  cargarVisionGeneral();
+  // Al entrar se muestra el año en curso (1 de enero a hoy).
+  periodoRapido('anio');
   setInterval(cargarVisionGeneral, 3600000);
 
 </script>
