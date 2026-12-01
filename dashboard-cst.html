@@ -48,7 +48,7 @@ var cstSession = guard(["admin","manager","developer"]);
      móvil el sidebar es un menú hamburguesa off-canvas, no ocupa espacio. */
   @media (min-width: 769px) { body.cst-has-sidebar { padding-left: 76px; } }
 
-  .container { max-width: 1200px; margin: 0 auto; min-width: 0; }
+  .container { max-width: 1600px; margin: 0 auto; min-width: 0; }
 
   /* HEADER */
   .header {
@@ -352,6 +352,11 @@ var cstSession = guard(["admin","manager","developer"]);
   .mg-note { font-size: 11px; color: var(--text-muted); margin: -10px 0 18px; }
 
   .mg-fila-tit { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); margin: 4px 0 8px; }
+  .mg-tec-tabla th.num, .mg-tec-tabla td.num { text-align: right; }
+  .mg-tec-tabla th:first-child { width: 34%; }
+  .mg-tec-tabla td .tenue { color: var(--text-muted); font-size: 11px; }
+  .card:has(> .table-wrap > .mg-tec-tabla) .table-wrap, .table-wrap:has(> .mg-tec-tabla) { overflow-x: auto; }
+  .mg-tec-tabla { min-width: 460px; }
   .mg-fila-tit b { color: var(--gold); font-weight: 600; letter-spacing: 0; text-transform: none; }
   .mg-kpis {
     display: grid;
@@ -525,7 +530,7 @@ var cstSession = guard(["admin","manager","developer"]);
       <span class="info" tabindex="0" data-info="Motos de Corbeta (importador de Royal Enfield). Tardan en pagar y cerrar tickets, por eso por defecto quedan fuera de los conteos.">i</span>
     </div>
 
-    <div class="mg-fila-tit">Hoy · foto del taller, no cambia con el período</div>
+    <div class="mg-fila-tit">Hoy · foto del taller (la meta va con el período)</div>
     <div class="mg-kpis">
       <div class="card">
         <div class="kpi-label">En taller hoy<span class="info" tabindex="0" data-info="Motos abiertas ahora mismo (por empezar, en trabajo o listas sin entregar), sin importar cuándo entraron.">i</span></div>
@@ -544,6 +549,11 @@ var cstSession = guard(["admin","manager","developer"]);
         <div class="kpi-label">Tiempo promedio en taller<span class="info der" tabindex="0" data-info="Días promedio que una moto pasa en el taller, desde que entra hasta que se entrega. Solo hay datos desde septiembre de 2026.">i</span></div>
         <div class="kpi-value gold" id="mg-tiempoTaller">—</div>
         <div class="kpi-sub" id="mg-tiempoTaller-sub"></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Meta facturación taller · período<span class="info der" tabindex="0" data-info="Facturado taller sin IVA del período (neto de notas crédito) sobre la meta mensual que pasa Lucía. Va con el período elegido arriba (por defecto, el mes en curso, con el cumplimiento a la fecha). Si el período tiene varios meses, se compara solo lo de los meses que tienen meta cargada.">i</span></div>
+        <div class="kpi-value gold" id="mg-meta">—</div>
+        <div class="kpi-sub" id="mg-meta-sub"></div>
       </div>
     </div>
     <div class="mg-fila-tit">Período · <b id="mg-periodo-kpis">mes en curso</b></div>
@@ -570,11 +580,6 @@ var cstSession = guard(["admin","manager","developer"]);
         <div class="kpi-value monto" id="mg-facturado">$—</div>
         <div class="kpi-sub" id="mg-facturado-sub"></div>
         <div class="cmp" id="cmp-facturado"></div>
-      </div>
-      <div class="card">
-        <div class="kpi-label">Meta facturación taller<span class="info" tabindex="0" data-info="Facturado taller sin IVA (la tarjeta anterior) sobre la meta mensual que pasa Lucía. Si el período tiene varios meses, se suman sus metas. En el mes en curso es el cumplimiento a la fecha.">i</span></div>
-        <div class="kpi-value gold" id="mg-meta">—</div>
-        <div class="kpi-sub" id="mg-meta-sub"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Facturados / recibidos<span class="info" tabindex="0" data-info="Tickets distintos facturados en el período (Siigo FV-3 con ticket) sobre órdenes ingresadas en el período. Va por fecha de factura: un ticket que entró el mes anterior y se facturó en este cuenta en este.">i</span></div>
@@ -633,8 +638,11 @@ var cstSession = guard(["admin","manager","developer"]);
 
     <div class="mg-charts-grid">
       <div class="card">
-        <div class="section-title">Motos por técnico · hoy<span class="info" tabindex="0" data-info="Cuántas motos abiertas tiene asignadas cada técnico ahora.">i</span></div>
-        <canvas id="chartMotosTecnico" height="200"></canvas>
+        <div class="section-title">Técnicos · motos hoy, facturado y NPS<span class="info" tabindex="0" data-info="Motos en taller: abiertas que tiene asignadas cada técnico ahora (no cambia con el período). Facturado: taller sin IVA en Siigo (FV-3) del período, por el técnico de la orden del ticket. NPS: promedio de calificaciones (0 a 10) del período, con el número de encuestas.">i</span></div>
+        <div class="table-wrap"><table class="mg-tec-tabla">
+          <thead><tr><th>Técnico</th><th class="num">Motos hoy</th><th class="num">Facturado período</th><th class="num">NPS período</th></tr></thead>
+          <tbody id="mg-tecResumen"><tr><td colspan="4" class="loading">Cargando…</td></tr></tbody>
+        </table></div>
       </div>
       <div class="card" id="mg-valorPorDia-card">
         <div class="section-title">Valor por día · sin IVA · período<span class="info der" tabindex="0" data-info="Cuánto se facturó cada día según Siigo (taller + venta online), sin IVA.">i</span></div>
@@ -939,20 +947,28 @@ var cstSession = guard(["admin","manager","developer"]);
 
   document.getElementById('mg-cuello-tecnico').addEventListener('change', renderCuelloBotella);
 
+  /* Tabla de técnicos: motos abiertas hoy (de /taller-estado) junto con el
+     facturado y el NPS del período (de /indicadores). Cada fuente llega por
+     su lado y la tabla se redibuja cuando llega cualquiera de las dos. */
+  let tecHoy = null, tecPeriodo = null;
   function renderMotosPorTecnico(porTecnico){
-    const ordenado = (porTecnico || [])
-      .map(t => ({ tecnico: t.tecnico || 'Sin técnico', total: (t.activas || 0) + (t.terminadas || 0) }))
-      .sort((a, b) => b.total - a.total);
-
-    destroyChart('motosTecnico');
-    chartInstances.motosTecnico = new Chart(document.getElementById('chartMotosTecnico'), {
-      type: 'bar',
-      data: {
-        labels: ordenado.map(o => o.tecnico),
-        datasets: [{ data: ordenado.map(o => o.total), backgroundColor: '#C9A84C', borderRadius: 6 }],
-      },
-      options: { ...CHART_DEFAULTS, responsive: true, maintainAspectRatio: true },
-    });
+    tecHoy = porTecnico || [];
+    renderTecResumen();
+  }
+  function renderTecResumen(){
+    const filas = new Map();
+    const fila = n => { if (!filas.has(n)) filas.set(n, { tecnico: n, motos: null, facturado: null, nps: null, resp: 0 }); return filas.get(n); };
+    (tecHoy || []).forEach(t => { fila(t.tecnico || 'Sin técnico').motos = (t.activas || 0) + (t.terminadas || 0); });
+    (tecPeriodo || []).forEach(t => { const f = fila(t.tecnico); f.facturado = t.facturado; f.nps = t.nps_promedio; f.resp = t.nps_resp || 0; });
+    const lista = [...filas.values()].sort((a, b) => (b.facturado || 0) - (a.facturado || 0) || (b.motos || 0) - (a.motos || 0));
+    const tb = document.getElementById('mg-tecResumen');
+    if (!lista.length) { tb.innerHTML = '<tr><td colspan="4" class="loading">' + (tecHoy && tecPeriodo ? 'Sin datos' : 'Cargando…') + '</td></tr>'; return; }
+    tb.innerHTML = lista.map(f =>
+      '<tr><td>' + escHtml(f.tecnico) + '</td>' +
+      '<td class="num">' + (f.motos == null ? '0' : f.motos) + '</td>' +
+      '<td class="num">' + (f.facturado == null ? '—' : fmtPesos(f.facturado)) + '</td>' +
+      '<td class="num">' + (f.resp ? fmtNps(f.nps) + ' <span class="tenue">(' + f.resp + ')</span>' : '—') + '</td></tr>'
+    ).join('');
   }
 
   /* Barras con el total facturado por día (manager.valor_por_dia), ya
@@ -1149,6 +1165,8 @@ var cstSession = guard(["admin","manager","developer"]);
   }
 
   function renderPorTecnico(lista){
+    tecPeriodo = lista || [];
+    renderTecResumen();
     const cont = document.getElementById('mg-porTecnico');
     if(!lista || !lista.length){ cont.innerHTML = '<div class="loading">Sin datos en el período</div>'; return; }
     const max = Math.max(1, ...lista.map(t => t.facturado || 0));
@@ -1305,7 +1323,8 @@ var cstSession = guard(["admin","manager","developer"]);
       document.getElementById('mg-meta').textContent = meta && meta.pct_cumplimiento != null
         ? meta.pct_cumplimiento.toLocaleString('es-CO', { maximumFractionDigits: 1 }) + '%' : '—';
       document.getElementById('mg-meta-sub').innerHTML = meta && meta.pct_cumplimiento != null
-        ? '<span class="tenue">Meta ' + fmtPesos(meta.meta) + '</span>'
+        ? '<span class="tenue">Facturado ' + fmtPesos(meta.facturado) + ' de ' + fmtPesos(meta.meta) + '</span>' +
+          ((meta.meses_sin_meta || []).length ? '<br><span class="tenue">Sin meta: ' + meta.meses_sin_meta.map(etiquetaMes).join(', ') + '</span>' : '')
         : '<span class="tenue">Sin meta cargada para el período</span>';
       // fmtDuracion espera {promedio_dias, promedio_horas}, que es justo la
       // forma de tiempo_promedio_taller.
