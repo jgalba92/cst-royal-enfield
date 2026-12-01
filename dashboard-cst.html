@@ -204,6 +204,8 @@ var cstSession = guard(["admin","manager","developer"]);
     line-height: 1;
   }
 
+  /* Montos en pesos: más pequeños y sin partir, para que $000.000.000 quepa en la tarjeta */
+  .kpi-value.monto { font-size: clamp(18px, 1.6vw, 24px); white-space: nowrap; }
   .kpi-value.red { color: var(--red); }
   .kpi-value.gold { color: var(--gold); }
 
@@ -559,15 +561,20 @@ var cstSession = guard(["admin","manager","developer"]);
       </div>
       <div class="card">
         <div class="kpi-label">Ticket promedio · sin IVA<span class="info" tabindex="0" data-info="Facturado de taller con ticket (Siigo FV-3) dividido entre tickets distintos del período, sin IVA. Una orden con dos facturas cuenta como un ticket.">i</span></div>
-        <div class="kpi-value" id="mg-ticket">—</div>
+        <div class="kpi-value monto" id="mg-ticket">—</div>
         <div class="kpi-sub" id="mg-ticket-sub"></div>
         <div class="cmp" id="cmp-ticket"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Facturado taller · sin IVA<span class="info" tabindex="0" data-info="Facturas de taller (FV-3) del período menos sus notas crédito, sin IVA. Es el mismo número que el centro de costo &quot;CST - Taller&quot; en el reporte Ventas por centro de costo de Siigo. Debajo, la venta online (centro de costo T-commerce, FV-5). No incluye venta de motos.">i</span></div>
-        <div class="kpi-value" id="mg-facturado">$—</div>
+        <div class="kpi-value monto" id="mg-facturado">$—</div>
         <div class="kpi-sub" id="mg-facturado-sub"></div>
         <div class="cmp" id="cmp-facturado"></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Meta facturación taller<span class="info" tabindex="0" data-info="Facturado taller sin IVA (la tarjeta anterior) sobre la meta mensual que pasa Lucía. Si el período tiene varios meses, se suman sus metas. En el mes en curso es el cumplimiento a la fecha.">i</span></div>
+        <div class="kpi-value gold" id="mg-meta">—</div>
+        <div class="kpi-sub" id="mg-meta-sub"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Facturados / recibidos<span class="info" tabindex="0" data-info="Tickets distintos facturados en el período (Siigo FV-3 con ticket) sobre órdenes ingresadas en el período. Va por fecha de factura: un ticket que entró el mes anterior y se facturó en este cuenta en este.">i</span></div>
@@ -597,7 +604,7 @@ var cstSession = guard(["admin","manager","developer"]);
         <div id="mg-porTecnico"><div class="loading">Cargando…</div></div>
       </div>
       <div class="card">
-        <div class="section-title">Satisfacción (NPS)<span class="info der" tabindex="0" data-info="Encuesta del taller. La cifra grande es el NPS: promedio de las calificaciones (suma de notas / encuestas), de 0 a 10. Debajo, la distribución: promotores 9-10, pasivos 7-8, detractores 0-6. La fecha de cada respuesta es el día en que se registró en la hoja de NPS.">i</span></div>
+        <div class="section-title">Satisfacción (NPS)<span class="info der" tabindex="0" data-info="Encuesta del taller. La cifra grande es el NPS: promedio de las calificaciones (suma de notas / encuestas), de 0 a 10. Debajo, la distribución: promotores 9-10, neutrales 7-8, detractores 0-6. La fecha de cada respuesta es el día en que se registró en la hoja de NPS.">i</span></div>
         <div id="mg-nps"><div class="loading">Cargando…</div></div>
       </div>
     </div>
@@ -1176,13 +1183,13 @@ var cstSession = guard(["admin","manager","developer"]);
     ).join('');
     cont.innerHTML =
       '<div class="mg-nps-top"><span class="mg-nps-score">' + fmtNps(n.promedio) + '</span>' +
-        '<span class="mg-nps-n">de 10 · promedio de ' + n.respuestas + ' encuestas · ' + (n.pct_promotores ?? pct(n.promotores)) + '% promotores</span></div>' +
+        '<span class="mg-nps-n">de 10 · promedio de ' + n.respuestas + ' encuestas</span></div>' +
       '<div class="mg-nps-bar">' +
         '<i style="width:' + pct(n.promotores) + '%;background:#2ECC71"></i>' +
         '<i style="width:' + pct(n.pasivos) + '%;background:#888"></i>' +
         '<i style="width:' + pct(n.detractores) + '%;background:#FF6B6B"></i></div>' +
       '<div class="mg-nps-leyenda"><span>Promotores <b>' + n.promotores + '</b></span>' +
-        '<span>Pasivos <b>' + n.pasivos + '</b></span><span>Detractores <b>' + n.detractores + '</b></span></div>' +
+        '<span>Neutrales <b>' + n.pasivos + '</b></span><span>Detractores <b>' + n.detractores + '</b></span></div>' +
       (dets ? '<div class="section-title" style="font-size:11px;margin-bottom:6px">Detractores recientes</div><div class="mg-det-list">' + dets + '</div>' : '');
   }
 
@@ -1292,8 +1299,14 @@ var cstSession = guard(["admin","manager","developer"]);
       // Siigo; la venta online (T-commerce) va debajo. Ambos netos de notas crédito.
       document.getElementById('mg-facturado').textContent = mg.facturado_taller_mes != null ? fmtPesos(mg.facturado_taller_mes) : '$—';
       document.getElementById('mg-facturado-sub').innerHTML = mg.facturado_accesorios_mes != null
-        ? '<span class="tenue">Neto de notas crédito · Venta online: ' + fmtPesos(mg.facturado_accesorios_mes) + '</span>'
+        ? '<span class="tenue">Notas crédito: −' + fmtPesos(mg.nc_taller_mes || 0) + ' (ya descontadas) · Venta online: ' + fmtPesos(mg.facturado_accesorios_mes) + '</span>'
         : '<span class="tenue">Siigo</span>';
+      const meta = mg.meta_facturacion;
+      document.getElementById('mg-meta').textContent = meta && meta.pct_cumplimiento != null
+        ? meta.pct_cumplimiento.toLocaleString('es-CO', { maximumFractionDigits: 1 }) + '%' : '—';
+      document.getElementById('mg-meta-sub').innerHTML = meta && meta.pct_cumplimiento != null
+        ? '<span class="tenue">Meta ' + fmtPesos(meta.meta) + '</span>'
+        : '<span class="tenue">Sin meta cargada para el período</span>';
       // fmtDuracion espera {promedio_dias, promedio_horas}, que es justo la
       // forma de tiempo_promedio_taller.
       const tiempoTaller = mg.tiempo_promedio_taller || {};
@@ -1342,6 +1355,8 @@ var cstSession = guard(["admin","manager","developer"]);
       document.getElementById('mg-ticket').textContent = '—';
       document.getElementById('mg-ticket-sub').innerHTML = '';
       document.getElementById('mg-facturado').textContent = '$—';
+      document.getElementById('mg-meta').textContent = '—';
+      document.getElementById('mg-meta-sub').innerHTML = '';
       document.getElementById('mg-tiempoTaller').textContent = '—';
       document.getElementById('mg-tiempoTaller-sub').innerHTML = '';
       document.getElementById('mg-reingreso').textContent = '—';
