@@ -358,6 +358,16 @@ var cstSession = guard(["admin","manager","developer"]);
     margin-bottom: 12px;
   }
 
+  /* Comparativo del período: vs período anterior y vs mismo período del año pasado */
+  .cmp { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; gap: 3px; }
+  .cmp:empty { display: none; }
+  .cmp-row { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--text-muted); }
+  .cmp-row .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cmp-row .dv { flex-shrink: 0; font-weight: 600; font-family: 'Inter', sans-serif; }
+  .cmp-row .dv.up { color: var(--success); }
+  .cmp-row .dv.dn { color: var(--error); }
+  .cmp-row .dv.na { color: var(--text-muted); font-weight: 400; }
+
   .mg-servicios-list { display: flex; flex-direction: column; gap: 10px; }
   .mg-servicio-row { min-width: 0; }
   .mg-servicio-head {
@@ -540,25 +550,36 @@ var cstSession = guard(["admin","manager","developer"]);
         <div class="kpi-label">Ingresadas<span class="info" tabindex="0" data-info="Órdenes que entraron al taller en el período (sin anuladas), estén o no entregadas.">i</span></div>
         <div class="kpi-value" id="mg-ingresadas">—</div>
         <div class="kpi-sub" id="mg-ingresadas-sub"></div>
+        <div class="cmp" id="cmp-ingresadas"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Entregadas<span class="info" tabindex="0" data-info="Motos entregadas en el período. Usa la fecha de entrega de Motokontrol y, cuando viene vacía (la mayoría), la fecha de la factura de Siigo.">i</span></div>
         <div class="kpi-value" id="mg-entregasMes">—</div>
+        <div class="cmp" id="cmp-entregadas"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Ticket promedio · sin IVA<span class="info" tabindex="0" data-info="Facturado de taller con ticket (Siigo FV-3) dividido entre tickets distintos del período, sin IVA. Una orden con dos facturas cuenta como un ticket.">i</span></div>
         <div class="kpi-value" id="mg-ticket">—</div>
         <div class="kpi-sub" id="mg-ticket-sub"></div>
+        <div class="cmp" id="cmp-ticket"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Facturado taller · sin IVA<span class="info" tabindex="0" data-info="Facturas de taller (FV-3) del período menos sus notas crédito, sin IVA. Es el mismo número que el centro de costo &quot;CST - Taller&quot; en el reporte Ventas por centro de costo de Siigo. Debajo, la venta online (centro de costo T-commerce, FV-5). No incluye venta de motos.">i</span></div>
         <div class="kpi-value" id="mg-facturado">$—</div>
         <div class="kpi-sub" id="mg-facturado-sub"></div>
+        <div class="cmp" id="cmp-facturado"></div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Facturados / recibidos<span class="info" tabindex="0" data-info="Tickets distintos facturados en el período (Siigo FV-3 con ticket) sobre órdenes ingresadas en el período. Va por fecha de factura: un ticket que entró el mes anterior y se facturó en este cuenta en este.">i</span></div>
+        <div class="kpi-value" id="mg-facturables">—</div>
+        <div class="kpi-sub" id="mg-facturables-sub"></div>
+        <div class="cmp" id="cmp-facturables"></div>
       </div>
       <div class="card">
         <div class="kpi-label">Tasa reingreso<span class="info der" tabindex="0" data-info="Órdenes marcadas como &quot;retorno taller&quot; en Motokontrol sobre las órdenes que entraron en el período (sin anuladas). El reingreso se asigna al técnico de la orden anterior de esa placa.">i</span></div>
         <div class="kpi-value" id="mg-reingreso">—</div>
         <div class="kpi-sub" id="mg-reingreso-sub"></div>
+        <div class="cmp" id="cmp-reingreso"></div>
       </div>
     </div>
     <div style="margin-bottom:20px"></div>
@@ -572,11 +593,11 @@ var cstSession = guard(["admin","manager","developer"]);
 
     <div class="mg-charts-grid">
       <div class="card">
-        <div class="section-title">Facturado por técnico · sin IVA<span class="info" tabindex="0" data-info="Facturado de taller sin IVA en Siigo (FV-3) del período, asignado al técnico de la orden del ticket. Debajo: tickets facturados, NPS con su número de respuestas y reingresos atribuidos.">i</span></div>
+        <div class="section-title">Facturado por técnico · sin IVA<span class="info" tabindex="0" data-info="Facturado de taller sin IVA en Siigo (FV-3) del período, asignado al técnico de la orden del ticket. Debajo: tickets facturados, NPS (promedio de calificaciones, 0 a 10) con su número de respuestas y reingresos atribuidos.">i</span></div>
         <div id="mg-porTecnico"><div class="loading">Cargando…</div></div>
       </div>
       <div class="card">
-        <div class="section-title">Satisfacción (NPS)<span class="info der" tabindex="0" data-info="Encuesta del taller. Promotores 9-10, pasivos 7-8, detractores 0-6. La cifra grande es % promotores (promotores sobre encuestas). NPS estándar = % promotores menos % detractores. La fecha de las respuestas antiguas sale del historial de versiones de la hoja.">i</span></div>
+        <div class="section-title">Satisfacción (NPS)<span class="info der" tabindex="0" data-info="Encuesta del taller. La cifra grande es el NPS: promedio de las calificaciones (suma de notas / encuestas), de 0 a 10. Debajo, la distribución: promotores 9-10, pasivos 7-8, detractores 0-6. La fecha de cada respuesta es el día en que se registró en la hoja de NPS.">i</span></div>
         <div id="mg-nps"><div class="loading">Cargando…</div></div>
       </div>
     </div>
@@ -1128,7 +1149,7 @@ var cstSession = guard(["admin","manager","developer"]);
     cont.innerHTML = lista.map(t => {
       const pct = Math.round((t.facturado / max) * 100);
       const part = Math.round((t.facturado / total) * 100);
-      const nps = t.nps_resp ? ((t.pct_promotores != null ? t.pct_promotores + '% promotores · ' : '') + 'NPS ' + t.nps + ' (' + t.nps_resp + (t.nps_resp === 1 ? ' resp.)' : ' resp.)')) : 'sin encuestas';
+      const nps = t.nps_resp ? ('NPS ' + fmtNps(t.nps_promedio) + ' (' + t.nps_resp + (t.nps_resp === 1 ? ' resp.)' : ' resp.)')) : 'sin encuestas';
       return '<div class="mg-tec-row">' +
         '<div class="mg-tec-head"><span class="nombre">' + escHtml(t.tecnico) + '</span>' +
           '<span class="val">' + fmtPesos(t.facturado) + ' · ' + part + '%</span></div>' +
@@ -1139,6 +1160,11 @@ var cstSession = guard(["admin","manager","developer"]);
     }).join('');
   }
 
+  // NPS = promedio de las calificaciones (suma / encuestas), escala 0 a 10,
+  // como lo calcula el cliente. Se muestra con 2 decimales.
+  function fmtNps(v){
+    return v == null ? '—' : Number(v).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
   function renderNps(n){
     const cont = document.getElementById('mg-nps');
     if(!n || !n.respuestas){ cont.innerHTML = '<div class="loading">Sin respuestas en el período</div>'; return; }
@@ -1149,8 +1175,8 @@ var cstSession = guard(["admin","manager","developer"]);
         (d.observacion ? '<div class="txt">' + escHtml(d.observacion) + '</div>' : '') + '</div>'
     ).join('');
     cont.innerHTML =
-      '<div class="mg-nps-top"><span class="mg-nps-score">' + (n.pct_promotores ?? pct(n.promotores)) + '%</span>' +
-        '<span class="mg-nps-n">promotores · NPS estándar ' + n.nps + ' · ' + n.respuestas + ' respuestas</span></div>' +
+      '<div class="mg-nps-top"><span class="mg-nps-score">' + fmtNps(n.promedio) + '</span>' +
+        '<span class="mg-nps-n">de 10 · promedio de ' + n.respuestas + ' encuestas · ' + (n.pct_promotores ?? pct(n.promotores)) + '% promotores</span></div>' +
       '<div class="mg-nps-bar">' +
         '<i style="width:' + pct(n.promotores) + '%;background:#2ECC71"></i>' +
         '<i style="width:' + pct(n.pasivos) + '%;background:#888"></i>' +
@@ -1175,6 +1201,71 @@ var cstSession = guard(["admin","manager","developer"]);
       document.getElementById('mg-nps').innerHTML = '<div class="loading">No se pudo cargar</div>';
       document.getElementById('mg-ind-rango').textContent = '';
     }
+  }
+
+  /* ── COMPARATIVO DEL PERÍODO (manager.comparativo de /taller-estado) ──── */
+  /* Cada tarjeta del período muestra dos líneas: contra el período anterior
+     y contra el mismo período del año pasado. El Worker ya calcula los tres
+     períodos con las mismas fórmulas de las tarjetas. */
+  function finDeMes(f){
+    const y = Number(f.slice(0, 4)), m = Number(f.slice(5, 7));
+    return Number(f.slice(8, 10)) === new Date(Date.UTC(y, m, 0)).getUTCDate();
+  }
+  function etiquetaRango(p){
+    if (!p || !p.desde) return '';
+    const mD = p.desde.slice(0, 7), mH = p.hasta.slice(0, 7);
+    const completo = p.desde.slice(8) === '01' && finDeMes(p.hasta);
+    if (mD === mH) {
+      return completo ? etiquetaMes(mD)
+        : Number(p.desde.slice(8)) + '-' + Number(p.hasta.slice(8)) + ' ' + etiquetaMes(mD);
+    }
+    return etiquetaMes(mD) + ' a ' + etiquetaMes(mH);
+  }
+  // tipo: 'pct' variación %, 'pp' diferencia en puntos. invertir: subir es malo.
+  function deltaHtml(actual, base, tipo, invertir){
+    if (actual == null || base == null) return '<span class="dv na">sin histórico</span>';
+    let d, txt;
+    if (tipo === 'pp') {
+      d = Math.round((actual - base) * 10) / 10;
+      txt = (d > 0 ? '+' : '') + d.toLocaleString('es-CO', { maximumFractionDigits: 1 }) + ' pp';
+    } else {
+      if (!base) return '<span class="dv na">sin base</span>';
+      d = Math.round(((actual - base) / base) * 1000) / 10;
+      txt = (d > 0 ? '+' : '') + d.toLocaleString('es-CO', { maximumFractionDigits: 1 }) + '%';
+    }
+    const clase = d === 0 ? 'na' : ((d > 0) !== Boolean(invertir) ? 'up' : 'dn');
+    return '<span class="dv ' + clase + '">' + txt + '</span>';
+  }
+  function filaCmp(etq, rango, valorTxt, dHtml){
+    const titulo = rango ? rango.desde + ' a ' + rango.hasta : '';
+    return '<div class="cmp-row" title="' + escHtml(titulo) + '"><span class="lbl">vs ' + escHtml(etq)
+      + (valorTxt != null ? ' (' + escHtml(valorTxt) + ')' : '') + '</span>' + dHtml + '</div>';
+  }
+  function renderComparativo(c){
+    const ids = ['ingresadas', 'entregadas', 'ticket', 'facturado', 'facturables', 'reingreso'];
+    if (!c || !c.actual) { ids.forEach(id => { document.getElementById('cmp-' + id).innerHTML = ''; }); return; }
+    const a = c.actual, ant = c.periodo_anterior || {}, yoy = c.anio_anterior || {};
+    const eAnt = etiquetaRango(ant), eYoy = etiquetaRango(yoy);
+    const pct = v => v == null ? '—' : v.toLocaleString('es-CO', { maximumFractionDigits: 1 }) + '%';
+    const metricas = [
+      ['ingresadas', 'ingresadas', v => v, 'pct'],
+      ['entregadas', 'entregadas', v => v, 'pct'],
+      ['ticket', 'ticket_promedio', v => v == null ? '—' : fmtPesos(v), 'pct'],
+      ['facturado', 'facturado_taller', v => fmtMillones(v), 'pct'],
+      ['facturables', 'pct_facturados_recibidos', pct, 'pp'],
+      ['reingreso', 'tasa_reingreso', v => v == null ? null : v + '%', 'pp', true],
+    ];
+    metricas.forEach(([id, campo, fmt, tipo, invertir]) => {
+      const filas = [[eAnt, ant], [eYoy, yoy]].map(([etq, p]) => {
+        const v = p[campo];
+        return filaCmp(etq, p, v == null ? null : fmt(v), deltaHtml(a[campo], v, tipo, invertir));
+      });
+      document.getElementById('cmp-' + id).innerHTML = filas.join('');
+    });
+    // Tarjeta nueva: el valor sale del comparativo (no hay campo propio en el Worker).
+    document.getElementById('mg-facturables').textContent = pct(a.pct_facturados_recibidos);
+    document.getElementById('mg-facturables-sub').innerHTML = a.pct_facturados_recibidos != null
+      ? '<span class="tenue">' + a.tickets_facturados + ' tickets de ' + a.ingresadas + ' ingresadas</span>' : '';
   }
 
   async function cargarVisionGeneral() {
@@ -1220,6 +1311,7 @@ var cstSession = guard(["admin","manager","developer"]);
         tasaReingreso != null ? (mg.reingresos_confirmados ?? 0) + ' de ' + (mg.ordenes_mes ?? 0) : '';
       document.getElementById('mg-revisar').textContent = data.criticas ?? 0;
       document.getElementById('mg-revisar-sub').textContent = 'asignar en Motokontrol';
+      renderComparativo(mg.comparativo);
 
       renderServiciosFrecuentes(mg.servicios_frecuentes || []);
       renderCoberturaFacturacion(mg);
@@ -1254,6 +1346,9 @@ var cstSession = guard(["admin","manager","developer"]);
       document.getElementById('mg-tiempoTaller-sub').innerHTML = '';
       document.getElementById('mg-reingreso').textContent = '—';
       document.getElementById('mg-reingreso-sub').textContent = '';
+      document.getElementById('mg-facturables').textContent = '—';
+      document.getElementById('mg-facturables-sub').innerHTML = '';
+      renderComparativo(null);
       document.getElementById('mg-revisar').textContent = '—';
       document.getElementById('mg-revisar-sub').textContent = '';
       document.getElementById('mg-serviciosFrecuentes').innerHTML = '<div class="loading">No se pudo cargar</div>';
